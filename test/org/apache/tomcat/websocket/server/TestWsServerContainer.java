@@ -328,6 +328,46 @@ public class TestWsServerContainer extends WebSocketBaseTest {
     }
 
 
+    /*
+     * URI template syntax in a request URI must be treated literally. If it
+     * were parsed as a template parameter "/a/{b}/other" would be mapped to
+     * the end point at "/a/b/{c}", bypassing any security constraints defined
+     * for "/a/b/*".
+     */
+    @Test
+    public void testFindMappingCandidateBraces01() throws Exception {
+        WsServerContainer sc = new WsServerContainer(new TesterServletContext());
+
+        ServerEndpointConfig configA = ServerEndpointConfig.Builder.create(
+                Object.class, "/a/b/{c}").build();
+
+        sc.addEndpoint(configA);
+
+        Assert.assertNull(sc.findMapping("/a/{b}/other"));
+    }
+
+
+    @Test
+    public void testFindMappingCandidateBraces02() throws Exception {
+        WsServerContainer sc = new WsServerContainer(new TesterServletContext());
+
+        ServerEndpointConfig configA = ServerEndpointConfig.Builder.create(
+                Object.class, "/a/b/{c}").build();
+
+        sc.addEndpoint(configA);
+
+        WsMappingResult result = sc.findMapping("/a/b/ot{h}er");
+        Assert.assertNotNull(result);
+        Assert.assertEquals(configA, result.getConfig());
+        Assert.assertEquals("ot{h}er", result.getPathParams().get("c"));
+
+        result = sc.findMapping("/a/b/{other}");
+        Assert.assertNotNull(result);
+        Assert.assertEquals(configA, result.getConfig());
+        Assert.assertEquals("{other}", result.getPathParams().get("c"));
+    }
+
+
     @ServerEndpoint("/foo")
     public static class Pojo {
     }
